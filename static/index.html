@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZONDRA // GNSS Jamming &amp; Spoofing EW Radar</title>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+  <style>
+    :root {
+      --bg-void: #070a0f;
+      --bg-panel: rgba(11, 16, 24, 0.94);
+      --bg-card: #111824;
+      --bg-card-hover: #172131;
+      --border-hairline: rgba(148, 163, 184, 0.18);
+      --border-bright: rgba(56, 189, 248, 0.45);
+      --text-primary: #e2e8f0;
+      --text-muted: #8b9bb4;
+      --text-dim: #5b6b82;
+      --cyan: #22d3ee;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --crimson: #ef4444;
+      --magenta: #e879f9;
+      --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* --- TOP COMMAND BAR --- */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 52px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 14px;
+      background: rgba(8, 12, 18, 0.96);
+      border-bottom: 1px solid var(--border-hairline);
+      backdrop-filter: blur(8px);
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .radar-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+      flex-shrink: 0;
+      animation: pulse-ring 2.2s infinite ease-in-out;
+    }
+
+    @keyframes pulse-ring {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .brand-title {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.14em;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      border-left: 1px solid var(--border-hairline);
+      padding-left: 10px;
+      white-space: nowrap;
+    }
+
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    .select-corridor {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .select-corridor:focus {
+      border-color: var(--cyan);
+    }
+
+    .btn-tactical {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn-tactical:hover {
+      background: var(--bg-card-hover);
+      border-color: var(--border-bright);
+    }
+
+    .btn-tactical.active {
+      border-color: var(--emerald);
+      color: var(--emerald);
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    .btn-tactical.sim-active {
+      border-color: var(--amber);
+      color: var(--amber);
+      background: rgba(245, 158, 11, 0.1);
+    }
+
+    .telemetry-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .mode-badge {
+      padding: 4px 8px;
+      border-radius: 3px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      font-size: 10px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .mode-live {
+      background: rgba(16, 185, 129, 0.16);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+
+    .mode-sim {
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+    }
+
+    .stat-pill {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      padding: 4px 8px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .stat-pill strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .stat-pill strong.warn { color: var(--amber); }
+    .stat-pill strong.crit { color: var(--crimson); }
+    .stat-pill strong.spoof { color: var(--magenta); }
+
+    /* --- MAP CANVAS --- */
+    #map {
+      position: fixed;
+      top: 52px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #06090e;
+    }
+
+    /* --- TACTICAL LEGEND & SIGNAL HYGIENE HUD --- */
+    .hud-bottom-left {
+      position: fixed;
+      left: 14px;
+      bottom: 14px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-box {
+      pointer-events: auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-hairline);
+      border-radius: 5px;
+      padding: 9px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      backdrop-filter: blur(8px);
+      max-width: 340px;
+    }
+
+    .hud-title {
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .legend-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 14px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--text-primary);
+      font-size: 11px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .swatch-circle {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .hygiene-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .hygiene-row span:last-child {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* --- RIGHT-SIDE OSINT INCIDENT DOSSIER --- */
+    .dossier-drawer {
+      position: fixed;
+      top: 52px;
+      right: 0;
+      bottom: 0;
+      width: 430px;
+      max-width: 95vw;
+      z-index: 25;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-hairline);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .dossier-drawer.open {
+      transform: translateX(0);
+    }
+
+    .dossier-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .dossier-kicker {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .dossier-coords {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .dossier-cell-id {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .btn-close {
+      background: transparent;
+      border: 1px solid var(--border-hairline);
+      color: var(--text-muted);
+      border-radius: 4px;
+      width: 28px;
+      height: 28px;
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 14px;
+      display: grid;
+      place-items: center;
+    }
+
+    .btn-close:hover {
+      color: var(--text-primary);
+      border-color: var(--text-muted);
+    }
+
+    .dossier-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .severity-banner {
+      border-radius: 5px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+    }
+
+    .sev-SEVERE_EW {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+    }
+
+    .sev-DEGRADED {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fcd34d;
+    }
+
+    .sev-NOMINAL {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .sev-label {
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+    }
+
+    .sev-score {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .metric-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+    }
+
+    .metric-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .metric-val {
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 3px;
+      color: var(--text-primary);
+    }
+
+    .metric-sub {
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .alt-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+    }
+
+    .table-wrap {
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      overflow: hidden;
+      background: var(--bg-card);
+      display: flex;
+      flex-direction: column;
+      max-height: 290px;
+    }
+
+    .table-title {
+      padding: 7px 10px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-hairline);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .table-scroll {
+      overflow-y: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #0d131d;
+      color: var(--text-muted);
+      text-align: left;
+      padding: 6px 8px;
+      font-weight: 600;
+      font-size: 10px;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    td {
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .tag-status {
+      padding: 2px 5px;
+      border-radius: 3px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .tag-JAMMED {
+      background: rgba(245, 158, 11, 0.18);
+      color: var(--amber);
+    }
+
+    .tag-SPOOFED {
+      background: rgba(232, 121, 249, 0.2);
+      color: var(--magenta);
+    }
+
+    .dossier-actions {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border-hairline);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      background: rgba(8, 12, 18, 0.9);
+    }
+
+    .btn-export {
+      padding: 9px 10px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border-bright);
+      background: rgba(34, 211, 238, 0.12);
+      color: var(--cyan);
+      transition: background 0.15s;
+    }
+
+    .btn-export:hover {
+      background: rgba(34, 211, 238, 0.22);
+    }
+
+    .btn-export-secondary {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+      color: var(--amber);
+    }
+
+    .btn-export-secondary:hover {
+      background: rgba(245, 158, 11, 0.22);
+    }
+
+    /* MapLibre popup override */
+    .maplibregl-popup-content {
+      background: rgba(10, 15, 23, 0.96);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+    }
+
+    .maplibregl-popup-tip {
+      border-top-color: rgba(10, 15, 23, 0.96) !important;
+      border-bottom-color: rgba(10, 15, 23, 0.96) !important;
+    }
+
+    @media (max-width: 1120px) {
+      .brand-sub { display: none; }
+      .stat-hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="radar-dot" title="ZONDRA Radar Active"></div>
+      <div class="brand-title">ZONDRA // EW RADAR</div>
+      <div class="brand-sub">GNSS JAMMING &amp; SPOOFING MONITOR</div>
+    </div>
+
+    <div class="controls-group">
+      <select id="corridorSelect" class="select-corridor" aria-label="Strategic Corridor"></select>
+      <button id="toggleNominalBtn" class="btn-tactical" type="button" title="Show/hide Nominal (Green) cells">
+        NOMINAL CELLS: OFF
+      </button>
+      <button id="toggleSimBtn" class="btn-tactical" type="button" title="Toggle Manual Simulation Mode">
+        SIM: AUTO
+      </button>
+      <button id="pollNowBtn" class="btn-tactical" type="button" title="Force immediate refresh">
+        POLL
+      </button>
+    </div>
+
+    <div class="telemetry-strip">
+      <span id="modeBadge" class="mode-badge mode-live">INITIALIZING</span>
+      <div class="stat-pill">NEXT: <strong id="countdownVal">--s</strong></div>
+      <div class="stat-pill">TRACKS: <strong id="tracksVal">0</strong></div>
+      <div class="stat-pill">JAM: <strong id="jammedVal" class="warn">0</strong></div>
+      <div class="stat-pill">SPOOF: <strong id="spoofedVal" class="spoof">0</strong></div>
+      <div class="stat-pill stat-hide-sm">RAM: <strong id="ramVal">-- MB</strong></div>
+    </div>
+  </header>
+
+  <main id="map"></main>
+
+  <aside class="hud-bottom-left">
+    <div class="hud-box">
+      <div class="hud-title">EW Sector &amp; Track Classification</div>
+      <div class="legend-grid">
+        <div class="legend-item"><span class="swatch" style="background: rgba(239,68,68,0.65); border: 1px solid #ef4444;"></span>Severe EW (Red)</div>
+        <div class="legend-item"><span class="swatch-circle" style="background: var(--cyan);"></span>Normal (NACp &ge; 7)</div>
+        <div class="legend-item"><span class="swatch" style="background: rgba(245,158,11,0.55); border: 1px solid #f59e0b;"></span>Degraded (Amber)</div>
+        <div class="legend-item"><span class="swatch-circle" style="background: var(--amber);"></span>Jammed (NACp &lt; 5)</div>
+        <div class="legend-item"><span class="swatch" style="background: rgba(16,185,129,0.45); border: 1px solid #10b981;"></span>Nominal (Hidden)</div>
+        <div class="legend-item"><span class="swatch-circle" style="background: var(--magenta);"></span>Kinematic Spoof</div>
+      </div>
+    </div>
+
+    <div class="hud-box">
+      <div class="hud-title">Signal Hygiene Pipeline</div>
+      <div class="hygiene-row"><span>Altitude Gate (&lt;10,000 ft / GND)</span><span id="filteredAltVal">0 filtered</span></div>
+      <div class="hygiene-row"><span>Chronic NACp=0 Transponders</span><span id="filteredTxVal">0 excluded</span></div>
+      <div class="hygiene-row"><span>Active EW Grid Cells</span><span id="ewCellsVal">0 amber / 0 red</span></div>
+    </div>
+  </aside>
+
+  <section id="dossierDrawer" class="dossier-drawer" aria-label="OSINT Incident Dossier">
+    <div class="dossier-header">
+      <div>
+        <div class="dossier-kicker">OSINT Sector Incident Dossier</div>
+        <div id="dossierCoords" class="dossier-coords">--</div>
+        <div id="dossierCellId" class="dossier-cell-id">--</div>
+      </div>
+      <button id="closeDossierBtn" class="btn-close" type="button" title="Close Dossier">&times;</button>
+    </div>
+
+    <div class="dossier-body">
+      <div id="severityBanner" class="severity-banner sev-NOMINAL">
+        <span id="sevLabel" class="sev-label">--</span>
+        <span id="sevScore" class="sev-score">0/100</span>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Degradation Ratio</div>
+          <div id="metricRatio" class="metric-val">0%</div>
+          <div id="metricCounts" class="metric-sub">0 / 0 valid tracks</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">RF Jam vs Spoof</div>
+          <div id="metricBreakdown" class="metric-val">0 / 0</div>
+          <div id="metricFaulty" class="metric-sub">0 faulty TX excluded</div>
+        </div>
+      </div>
+
+      <div class="alt-box">
+        <span style="color: var(--text-muted);">AFFECTED ALTITUDE BAND</span>
+        <strong id="metricAltBand" style="color: var(--cyan);">--</strong>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-title">Affected Aircraft Telemetry (<span id="affectedCountTitle">0</span>)</div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>ICAO Hex</th>
+                <th>Callsign</th>
+                <th>Alt (ft)</th>
+                <th>NACp</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="affectedTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="dossier-actions">
+      <button id="exportJsonBtn" class="btn-export" type="button">Export JSON Evidence</button>
+      <button id="copyMdBtn" class="btn-export btn-export-secondary" type="button">Copy Markdown Report</button>
+    </div>
+  </section>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script>
+    (function () {
+      const EMPTY_FC = { type: "FeatureCollection", features: [] };
+
+      const state = {
+        corridors: [],
+        activeCorridor: "east_med",
+        showNominal: false,
+        forceSim: false,
+        nextPollSec: 50,
+        lastTelemetry: null,
+        selectedCellId: null,
+        mapReady: false,
+      };
+
+      const el = {
+        corridorSelect: document.getElementById("corridorSelect"),
+        toggleNominalBtn: document.getElementById("toggleNominalBtn"),
+        toggleSimBtn: document.getElementById("toggleSimBtn"),
+        pollNowBtn: document.getElementById("pollNowBtn"),
+        modeBadge: document.getElementById("modeBadge"),
+        countdownVal: document.getElementById("countdownVal"),
+        tracksVal: document.getElementById("tracksVal"),
+        jammedVal: document.getElementById("jammedVal"),
+        spoofedVal: document.getElementById("spoofedVal"),
+        ramVal: document.getElementById("ramVal"),
+        filteredAltVal: document.getElementById("filteredAltVal"),
+        filteredTxVal: document.getElementById("filteredTxVal"),
+        ewCellsVal: document.getElementById("ewCellsVal"),
+        dossierDrawer: document.getElementById("dossierDrawer"),
+        closeDossierBtn: document.getElementById("closeDossierBtn"),
+        dossierCoords: document.getElementById("dossierCoords"),
+        dossierCellId: document.getElementById("dossierCellId"),
+        severityBanner: document.getElementById("severityBanner"),
+        sevLabel: document.getElementById("sevLabel"),
+        sevScore: document.getElementById("sevScore"),
+        metricRatio: document.getElementById("metricRatio"),
+        metricCounts: document.getElementById("metricCounts"),
+        metricBreakdown: document.getElementById("metricBreakdown"),
+        metricFaulty: document.getElementById("metricFaulty"),
+        metricAltBand: document.getElementById("metricAltBand"),
+        affectedCountTitle: document.getElementById("affectedCountTitle"),
+        affectedTableBody: document.getElementById("affectedTableBody"),
+        exportJsonBtn: document.getElementById("exportJsonBtn"),
+        copyMdBtn: document.getElementById("copyMdBtn"),
+      };
+
+      const map = new maplibregl.Map({
+        container: "map",
+        style: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
+        center: [34.0, 34.5],
+        zoom: 6.3,
+        maxPitch: 0,
+        attributionControl: true,
+      });
+
+      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+
+      const hoverPopup = new maplibregl.Popup({
+        closeButton: false,
+        closeOnClick: false,
+        offset: 12,
+      });
+
+      function createAircraftSdfIcon() {
+        const size = 48;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, size, size);
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        // Crisp tactical jet silhouette pointing north (0 deg)
+        ctx.moveTo(24, 4);
+        ctx.lineTo(28, 16);
+        ctx.lineTo(42, 26);
+        ctx.lineTo(42, 30);
+        ctx.lineTo(28, 25);
+        ctx.lineTo(27, 36);
+        ctx.lineTo(34, 42);
+        ctx.lineTo(34, 45);
+        ctx.lineTo(24, 42);
+        ctx.lineTo(14, 45);
+        ctx.lineTo(14, 42);
+        ctx.lineTo(21, 36);
+        ctx.lineTo(20, 25);
+        ctx.lineTo(6, 30);
+        ctx.lineTo(6, 26);
+        ctx.lineTo(20, 16);
+        ctx.closePath();
+        ctx.fill();
+        return ctx.getImageData(0, 0, size, size);
+      }
+
+      map.on("load", async () => {
+        map.addImage("aircraft-icon", createAircraftSdfIcon(), { sdf: true });
+
+        map.addSource("ew-grid", { type: "geojson", data: EMPTY_FC });
+        map.addSource("aircraft", { type: "geojson", data: EMPTY_FC });
+
+        map.addLayer({
+          id: "ew-grid-fill",
+          type: "fill",
+          source: "ew-grid",
+          filter: ["!=", ["get", "severity"], "NOMINAL"],
+          paint: {
+            "fill-color": [
+              "match",
+              ["get", "severity"],
+              "SEVERE_EW", "#ef4444",
+              "DEGRADED", "#f59e0b",
+              "#10b981",
+            ],
+            "fill-opacity": [
+              "match",
+              ["get", "severity"],
+              "SEVERE_EW", 0.34,
+              "DEGRADED", 0.26,
+              0.12,
+            ],
+          },
+        });
+
+        map.addLayer({
+          id: "ew-grid-outline",
+          type: "line",
+          source: "ew-grid",
+          filter: ["!=", ["get", "severity"], "NOMINAL"],
+          paint: {
+            "line-color": [
+              "match",
+              ["get", "severity"],
+              "SEVERE_EW", "#ef4444",
+              "DEGRADED", "#f59e0b",
+              "#10b981",
+            ],
+            "line-width": [
+              "case",
+              ["==", ["get", "cell_id"], ""],
+              2.6,
+              1.2,
+            ],
+            "line-opacity": 0.9,
+          },
+        });
+
+        map.addLayer({
+          id: "aircraft-markers",
+          type: "symbol",
+          source: "aircraft",
+          layout: {
+            "icon-image": "aircraft-icon",
+            "icon-size": 0.44,
+            "icon-rotate": ["get", "track"],
+            "icon-rotation-alignment": "map",
+            "icon-allow-overlap": true,
+            "icon-ignore-placement": true,
+          },
+          paint: {
+            "icon-color": [
+              "match",
+              ["get", "status"],
+              "SPOOFED", "#e879f9",
+              "JAMMED", "#f59e0b",
+              "#22d3ee",
+            ],
+            "icon-halo-color": "#06090e",
+            "icon-halo-width": 1.2,
+          },
+        });
+
+        map.on("mouseenter", "ew-grid-fill", () => {
+          map.getCanvas().style.cursor = "pointer";
+        });
+        map.on("mouseleave", "ew-grid-fill", () => {
+          map.getCanvas().style.cursor = "";
+        });
+
+        map.on("click", "ew-grid-fill", (e) => {
+          if (!e.features || !e.features.length) return;
+          const props = e.features[0].properties;
+          if (props && props.cell_id) {
+            openCellDossier(props.cell_id);
+          }
+        });
+
+        map.on("mouseenter", "aircraft-markers", (e) => {
+          if (!e.features || !e.features.length) return;
+          map.getCanvas().style.cursor = "crosshair";
+          const f = e.features[0];
+          const p = f.properties;
+          const coords = f.geometry.coordinates.slice();
+          const nacStr = p.nac_p === null || p.nac_p === undefined ? "N/A" : p.nac_p;
+          const extra =
+            p.status === "SPOOFED" && p.implied_knots
+              ? `<br/><span style="color:#e879f9;">JUMP: ${p.implied_knots} kt (${p.jump_km} km / ${p.dt_sec}s)</span>`
+              : "";
+          hoverPopup
+            .setLngLat(coords)
+            .setHTML(
+              `<strong>${escapeHtml(p.callsign)}</strong> <span style="color:#8b9bb4;">[${escapeHtml(p.hex)}]</span><br/>` +
+              `ALT: ${Number(p.altitude_ft).toLocaleString()} ft | NACp: <strong>${escapeHtml(String(nacStr))}</strong><br/>` +
+              `STATUS: <strong>${escapeHtml(p.status)}</strong>${extra}`
+            )
+            .addTo(map);
+        });
+
+        map.on("mouseleave", "aircraft-markers", () => {
+          map.getCanvas().style.cursor = "";
+          hoverPopup.remove();
+        });
+
+        state.mapReady = true;
+        await initDashboard();
+      });
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function applyNominalFilter() {
+        if (!state.mapReady) return;
+        const filter = state.showNominal ? null : ["!=", ["get", "severity"], "NOMINAL"];
+        map.setFilter("ew-grid-fill", filter);
+        map.setFilter("ew-grid-outline", filter);
+      }
+
+      function updateSelectedOutline() {
+        if (!state.mapReady) return;
+        const sel = state.selectedCellId || "";
+        map.setPaintProperty("ew-grid-outline", "line-width", [
+          "case",
+          ["==", ["get", "cell_id"], sel],
+          3.0,
+          1.2,
+        ]);
+      }
+
+      async function initDashboard() {
+        try {
+          const resp = await fetch("/api/corridors");
+          const data = await resp.json();
+          state.corridors = data.corridors || [];
+          state.activeCorridor = data.active_corridor || "east_med";
+          state.forceSim = Boolean(data.force_simulation);
+
+          el.corridorSelect.innerHTML = state.corridors
+            .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`)
+            .join("");
+          el.corridorSelect.value = state.activeCorridor;
+          syncSimButton();
+        } catch (err) {
+          console.error("Failed loading corridors:", err);
+        }
+
+        await fetchTelemetry(state.activeCorridor, false, true);
+        startCountdownLoop();
+      }
+
+      async function fetchTelemetry(corridorId, refresh = false, flyTo = false, simOverride = null) {
+        try {
+          const params = new URLSearchParams({ corridor: corridorId });
+          if (refresh) params.set("refresh", "true");
+          if (simOverride !== null) params.set("sim", String(simOverride));
+
+          const resp = await fetch(`/api/telemetry?${params.toString()}`);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const data = await resp.json();
+          state.lastTelemetry = data;
+          state.activeCorridor = data.corridor_id;
+          state.forceSim = Boolean(data.force_simulation);
+          state.nextPollSec = data.next_poll_in_sec ?? 50;
+
+          renderTelemetry(data, flyTo);
+        } catch (err) {
+          console.error("Telemetry fetch error:", err);
+        }
+      }
+
+      function renderTelemetry(data, flyTo) {
+        const stats = data.stats || {};
+        el.tracksVal.textContent = stats.valid_count ?? 0;
+        el.jammedVal.textContent = stats.jammed_count ?? 0;
+        el.spoofedVal.textContent = stats.spoofed_count ?? 0;
+        el.ramVal.textContent = `${data.ram_mb ?? "--"} MB`;
+        el.countdownVal.textContent = `${state.nextPollSec}s`;
+
+        el.filteredAltVal.textContent = `${stats.altitude_filtered_count ?? 0} filtered`;
+        el.filteredTxVal.textContent = `${stats.faulty_transponder_count ?? 0} excluded`;
+        el.ewCellsVal.textContent = `${stats.cells_degraded ?? 0} amber / ${stats.cells_severe ?? 0} red`;
+
+        if (data.data_mode === "LIVE FEED") {
+          el.modeBadge.textContent = data.source_detail || "LIVE FEED";
+          el.modeBadge.className = "mode-badge mode-live";
+        } else {
+          el.modeBadge.textContent = "SIMULATION FALLBACK";
+          el.modeBadge.className = "mode-badge mode-sim";
+          el.modeBadge.title = data.fallback_reason || "Offline / Rate-Limit Fallback";
+        }
+        syncSimButton();
+
+        if (state.mapReady) {
+          const gridSrc = map.getSource("ew-grid");
+          const acSrc = map.getSource("aircraft");
+          if (gridSrc) gridSrc.setData(data.grid_geojson || EMPTY_FC);
+          if (acSrc) acSrc.setData(data.aircraft_geojson || EMPTY_FC);
+
+          if (flyTo && data.corridor) {
+            map.flyTo({
+              center: [data.corridor.lon, data.corridor.lat],
+              zoom: data.corridor.zoom || 6.2,
+              speed: 1.4,
+            });
+          }
+        }
+
+        // Refresh open dossier if its cell is still in cache
+        if (state.selectedCellId && el.dossierDrawer.classList.contains("open")) {
+          openCellDossier(state.selectedCellId, true);
+        }
+      }
+
+      function syncSimButton() {
+        el.toggleSimBtn.textContent = state.forceSim ? "SIM: ON" : "SIM: AUTO";
+        el.toggleSimBtn.classList.toggle("sim-active", state.forceSim);
+      }
+
+      async function openCellDossier(cellId, silentIfMissing = false) {
+        try {
+          const resp = await fetch(`/api/export/${encodeURIComponent(cellId)}?format=json`);
+          if (!resp.ok) {
+            if (silentIfMissing) {
+              closeDossier();
+              return;
+            }
+            throw new Error(`HTTP ${resp.status}`);
+          }
+          const bundle = await resp.json();
+          const d = bundle.dossier;
+
+          state.selectedCellId = cellId;
+          updateSelectedOutline();
+
+          el.dossierCoords.textContent = d.coord_band;
+          el.dossierCellId.textContent = `${d.cell_id} • ${d.corridor_name || d.corridor_id}`;
+
+          el.severityBanner.className = `severity-banner sev-${d.severity}`;
+          el.sevLabel.textContent = d.severity.replace("_", " ");
+          el.sevScore.textContent = `${d.severity_score}/100`;
+
+          el.metricRatio.textContent = `${d.degradation_pct}%`;
+          el.metricCounts.textContent = `${d.affected_aircraft} / ${d.total_valid_aircraft} valid aircraft`;
+          el.metricBreakdown.textContent = `${d.jammed_count} JAM / ${d.spoofed_count} SPOOF`;
+          el.metricFaulty.textContent = `${d.faulty_excluded_count} faulty TX excluded`;
+          el.metricAltBand.textContent = d.altitude_band || "N/A";
+
+          const affected = d.affected_aircraft_list || [];
+          el.affectedCountTitle.textContent = affected.length;
+          if (!affected.length) {
+            el.affectedTableBody.innerHTML =
+              `<tr><td colspan="5" style="color: var(--text-muted); text-align:center;">No degraded or spoofed aircraft in sector</td></tr>`;
+          } else {
+            el.affectedTableBody.innerHTML = affected
+              .map((ac) => {
+                const nac = ac.nac_p === null || ac.nac_p === undefined ? "N/A" : ac.nac_p;
+                return (
+                  `<tr>` +
+                  `<td>${escapeHtml(ac.hex)}</td>` +
+                  `<td>${escapeHtml(ac.callsign)}</td>` +
+                  `<td>${Number(ac.altitude_ft).toLocaleString()}</td>` +
+                  `<td>${escapeHtml(String(nac))}</td>` +
+                  `<td><span class="tag-status tag-${escapeHtml(ac.status)}">${escapeHtml(ac.status)}</span></td>` +
+                  `</tr>`
+                );
+              })
+              .join("");
+          }
+
+          el.dossierDrawer.classList.add("open");
+        } catch (err) {
+          console.error("Failed opening dossier:", err);
+        }
+      }
+
+      function closeDossier() {
+        state.selectedCellId = null;
+        updateSelectedOutline();
+        el.dossierDrawer.classList.remove("open");
+      }
+
+      function startCountdownLoop() {
+        setInterval(() => {
+          if (state.nextPollSec > 0) {
+            state.nextPollSec -= 1;
+            el.countdownVal.textContent = `${state.nextPollSec}s`;
+          } else {
+            state.nextPollSec = 50;
+            fetchTelemetry(state.activeCorridor, false, false);
+          }
+        }, 1000);
+      }
+
+      el.corridorSelect.addEventListener("change", () => {
+        closeDossier();
+        fetchTelemetry(el.corridorSelect.value, false, true);
+      });
+
+      el.toggleNominalBtn.addEventListener("click", () => {
+        state.showNominal = !state.showNominal;
+        el.toggleNominalBtn.textContent = state.showNominal ? "NOMINAL CELLS: ON" : "NOMINAL CELLS: OFF";
+        el.toggleNominalBtn.classList.toggle("active", state.showNominal);
+        applyNominalFilter();
+      });
+
+      el.toggleSimBtn.addEventListener("click", () => {
+        const nextSim = !state.forceSim;
+        fetchTelemetry(state.activeCorridor, true, false, nextSim);
+      });
+
+      el.pollNowBtn.addEventListener("click", () => {
+        fetchTelemetry(state.activeCorridor, true, false);
+      });
+
+      el.closeDossierBtn.addEventListener("click", closeDossier);
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeDossier();
+      });
+
+      el.exportJsonBtn.addEventListener("click", () => {
+        if (!state.selectedCellId) return;
+        window.location.href = `/api/export/${encodeURIComponent(state.selectedCellId)}?format=json`;
+      });
+
+      el.copyMdBtn.addEventListener("click", async () => {
+        if (!state.selectedCellId) return;
+        try {
+          const resp = await fetch(`/api/export/${encodeURIComponent(state.selectedCellId)}?format=markdown`);
+          const md = await resp.text();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(md);
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = md;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          }
+          const orig = el.copyMdBtn.textContent;
+          el.copyMdBtn.textContent = "COPIED TO CLIPBOARD";
+          setTimeout(() => {
+            el.copyMdBtn.textContent = orig;
+          }, 1800);
+        } catch (err) {
+          console.error("Copy failed:", err);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
